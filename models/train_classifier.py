@@ -2,6 +2,9 @@ import sys
 import pickle 
 import pandas as pd 
 
+import os
+import json
+
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score
@@ -32,7 +35,9 @@ def split_dataset(dataset):
     """
     x = dataset.iloc[:, :4]
     y = dataset.iloc[:, 4]
-    x_train, x_test, y_train, y_test = train_test_split(x, y, test_size=0.2)
+    x_train, x_test, y_train, y_test = train_test_split(
+        x, y, test_size=0.2, random_state=42, stratify=y
+    )
     return x_train, x_test, y_train, y_test
 
 
@@ -75,6 +80,7 @@ def evaluate_model(model, x_test, y_test):
     y_pred = model.predict(x_test)
     accuracy = accuracy_score(y_test, y_pred)
     print('Accuracy: {}'.format(accuracy))
+    return accuracy
     
     
 def save_model(model, filename):
@@ -90,6 +96,15 @@ def save_model(model, filename):
     with open(filename, 'wb') as f:
         pickle.dump(model, f)
 
+def save_metrics(accuracy, model_path):
+    """
+    Saves the accuracy to metrics.json next to the model file.
+    """
+    folder = os.path.dirname(model_path) or "."
+    metrics_path = os.path.join(folder, "metrics.json")
+    with open(metrics_path, "w") as f:
+        json.dump({"accuracy": float(accuracy)}, f, indent=2)
+    print('Metrics saved to {}'.format(metrics_path))
 
 def main():
     """
@@ -105,9 +120,10 @@ def main():
         print('Training model...')
         model = train_model(x_train, y_train)
         print('Evaluating model...')
-        evaluate_model(model, x_test, y_test)
+        accuracy = evaluate_model(model, x_test, y_test)
         print('Saving model...\n    MODEL: {}'.format(model_path))
         save_model(model, model_path)
+        save_metrics(accuracy, model_path)
         print('Trained model saved!')
     else:
         print('Please provide the following argument:')

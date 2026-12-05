@@ -7,7 +7,7 @@ RUN pip install --no-cache-dir -r requirments.txt
 
 COPY . .
 
-RUN cd models && python train_classifier.py ../data/dataset.db model.pkl
+RUN cd models && python train_classifier.py ../data/dataset.db model
 
 EXPOSE 3001
 
