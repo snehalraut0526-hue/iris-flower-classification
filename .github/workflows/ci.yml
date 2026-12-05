@@ -44,3 +44,49 @@ jobs:
           path: |
             models/model.pkl
             models/metrics.json
+
+  docker:
+    needs: train-and-test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t iris-app:latest .
+
+      - name: Smoke test the container
+        run: |
+          docker run -d -p 3001:3001 --name iris iris-app:latest
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            if curl --fail --silent http://localhost:3001/ > /dev/null; then
+              echo "App is up"
+              exit 0
+            fi
+            echo "Waiting for app..."
+            sleep 3
+          done
+          docker logs iris
+          exit 1
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          IMAGE=ghcr.io/${{ github.repository_owner }}/iris-app
+          IMAGE=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
+          docker tag iris-app:latest $IMAGE:latest
+          docker tag iris-app:latest $IMAGE:${{ github.sha }}
+          docker push $IMAGE:latest
+          docker push $IMAGE:${{ github.sha }}
